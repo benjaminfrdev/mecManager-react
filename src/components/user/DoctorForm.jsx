@@ -18,15 +18,17 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import {
   submitDoctorRegistration,
+  updateDoctor,
   clearError,
   clearSuccess,
 } from "../../store/doctorSlice";
+import { notifySuccess, notifyError } from "../../utils/notification";
 import dayjs from "dayjs";
 
 const { TextArea } = Input;
 const { Step } = Steps;
 
-const MedicalDeclarationModal = ({ visible, onClose }) => {
+const MedicalDeclarationModal = ({ visible, onClose, doctor = null, mode = "create" }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [form] = Form.useForm();
 
@@ -47,51 +49,96 @@ const MedicalDeclarationModal = ({ visible, onClose }) => {
     licenseDocument: null,
   });
 
-  // Load draft from localStorage on mount
+  // Load draft from localStorage on mount OR load doctor data for editing
   useEffect(() => {
-    const draft = localStorage.getItem("doctorDraft");
-    if (draft) {
-      try {
-        const parsedDraft = JSON.parse(draft);
+    if (mode === "update" && doctor && visible) {
+      // Pre-populate form with existing doctor data
+      const convertDatesToDayjs = (dateStr) => {
+        if (!dateStr) return null;
+        return dayjs(dateStr);
+      };
 
-        // Convert date strings back to dayjs objects
-        const convertDates = (data) => {
-          const converted = { ...data };
-          const dateFields = [
-            'birthDate',
-            'issueDate',
-            'recordIssueDate',
-            'practiceIssueDate'
-          ];
+      const step1 = {
+        fullName: doctor.fullName || "",
+        birthDate: convertDatesToDayjs(doctor.dob),
+        phoneNumber: doctor.phone || "",
+        citizenId: doctor.cccd || "",
+        issueDate: convertDatesToDayjs(doctor.cccdIssueDate),
+        issuePlace: doctor.cccdIssuePlace || "",
+        currentAddress: doctor.currentAddress || "",
+        email: doctor.email || "",
+      };
 
-          dateFields.forEach(field => {
-            if (converted[field] && typeof converted[field] === 'string') {
-              converted[field] = dayjs(converted[field]);
-            }
-          });
+      const step2 = {
+        medicalRecordNumber: doctor.practiceCertificateNo || "",
+        recordIssueDate: convertDatesToDayjs(doctor.practiceCertificateIssueDate),
+        recordIssuePlace: doctor.practiceCertificateIssuePlace || "",
+        practiceNumber: doctor.licenseNo || "",
+        practiceIssueDate: convertDatesToDayjs(doctor.licenseIssueDate),
+        practiceIssuePlace: doctor.licenseIssuePlace || "",
+        qualification: "", // Not in doctor object, keep empty
+      };
 
-          return converted;
-        };
+      setStep1Data(step1);
+      setStep2Data(step2);
 
-        setStep1Data(convertDates(parsedDraft.step1Data || {}));
-        setStep2Data(convertDates(parsedDraft.step2Data || {}));
-        // Note: Files are not stored in localStorage, user needs to re-upload
-        message.info("Dữ liệu nháp đã được tải");
-      } catch (e) {
-        console.error("Failed to load draft:", e);
+      // Set form fields
+      form.setFieldsValue({
+        ...step1,
+        ...step2,
+        workplace: doctor.workplace || "",
+      });
+    } else if (mode === "create") {
+      // Load draft from localStorage only in create mode
+      const draft = localStorage.getItem("doctorDraft");
+      if (draft) {
+        try {
+          const parsedDraft = JSON.parse(draft);
+
+          // Convert date strings back to dayjs objects
+          const convertDates = (data) => {
+            const converted = { ...data };
+            const dateFields = [
+              'birthDate',
+              'issueDate',
+              'recordIssueDate',
+              'practiceIssueDate'
+            ];
+
+            dateFields.forEach(field => {
+              if (converted[field] && typeof converted[field] === 'string') {
+                converted[field] = dayjs(converted[field]);
+              }
+            });
+
+            return converted;
+          };
+
+          setStep1Data(convertDates(parsedDraft.step1Data || {}));
+          setStep2Data(convertDates(parsedDraft.step2Data || {}));
+          // Note: Files are not stored in localStorage, user needs to re-upload
+          message.info("Dữ liệu nháp đã được tải");
+        } catch (e) {
+          console.error("Failed to load draft:", e);
+        }
       }
     }
-  }, [visible]);
+  }, [visible, mode, doctor, form]);
 
   // Clear Redux messages
   useEffect(() => {
     if (error) {
-      message.error(error);
+      notifyError('Gửi hồ sơ thất bại', error);
       dispatch(clearError());
     }
     if (successMessage) {
-      message.success(successMessage);
+      notifySuccess(
+        'Gửi hồ sơ thành công!',
+        'Profile Doctor đã được gửi phê duyệt vui lòng đợi duyệt để truy cập hệ thống'
+      );
       dispatch(clearSuccess());
+      // Clear localStorage draft after successful submission
+      localStorage.removeItem('doctorDraft');
       handleClose();
     }
   }, [error, successMessage, dispatch]);
@@ -187,12 +234,13 @@ const MedicalDeclarationModal = ({ visible, onClose }) => {
     }
   };
 
-  // Submit doctor registration (GỬI HỒ SƠ)
+  // Submit doctor registration or update (GỬI HỒ SƠ)
   const handleStep3Submit = async () => {
     try {
       const values = await form.validateFields(["workplace"]);
 
-      if (!uploadedFiles.practiceDocument || !uploadedFiles.licenseDocument) {
+      // For update mode, files are optional (only if user wants to change them)
+      if (mode === "create" && (!uploadedFiles.practiceDocument || !uploadedFiles.licenseDocument)) {
         message.error("Vui lòng tải lên tất cả các tài liệu cần thiết!");
         return;
       }
@@ -206,11 +254,21 @@ const MedicalDeclarationModal = ({ visible, onClose }) => {
         licenseDocumentFile: uploadedFiles.licenseDocument,
       };
 
-      // Submit directly to API via Redux
-      dispatch(submitDoctorRegistration(submitData));
+      // If updating, add the doctor ID
+      if (mode === "update" && doctor) {
+        submitData.id = doctor.id;
+        submitData.userId = doctor.userId;
+      }
+
+      // Submit to API via Redux
+      if (mode === "update") {
+        dispatch(updateDoctor(submitData));
+      } else {
+        dispatch(submitDoctorRegistration(submitData));
+      }
     } catch (error) {
       console.error("Validation failed:", error);
-      message.error("Gửi hồ sơ thất bại");
+      message.error(mode === "update" ? "Cập nhật thất bại" : "Gửi hồ sơ thất bại");
     }
   };
 
@@ -588,7 +646,7 @@ const MedicalDeclarationModal = ({ visible, onClose }) => {
           {currentStep > 0 && (
             <LeftOutlined onClick={handleBack} className="cursor-pointer" />
           )}
-          <span>KHAI BÁO THÔNG TIN BÁC SĨ</span>
+          <span>{mode === "update" ? "CẬP NHẬT THÔNG TIN BÁC SĨ" : "KHAI BÁO THÔNG TIN BÁC SĨ"}</span>
         </div>
       }
       open={visible}

@@ -38,23 +38,23 @@ const Navbar = ({
         {/* Right Section - User Profile and Actions */}
         <div className="flex items-center gap-6">
           {/* Language Selector */}
-          <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100">
+          {/* <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100">
             <span className="text-xs font-medium text-gray-700">
               English (IN)
             </span>
             <ChevronDown className="w-3 h-3 text-gray-600" />
-          </div>
+          </div> */}
 
           {/* Notification Icon */}
-          <button className="relative text-gray-600 hover:text-gray-900">
+          {/* <button className="relative text-gray-600 hover:text-gray-900">
             <Bell className="w-5 h-5" />
             <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
+          </button> */}
 
           {/* Settings Icon */}
-          <button className="text-gray-600 hover:text-gray-900">
+          {/* <button className="text-gray-600 hover:text-gray-900">
             <Settings className="w-5 h-5" />
-          </button>
+          </button> */}
 
           {/* User Profile */}
           <div className="relative">

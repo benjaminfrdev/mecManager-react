@@ -10,6 +10,7 @@ import PatientPage from "../pages/patient/Patient";
 import ProtectedRoute from "../components/common/ProtectedRoute";
 import PublicRoute from "../components/common/PublicRoute";
 import DoctorsPage from "../pages/doctors/Doctors";
+import MedicinesPage from "../pages/inventory/Medicines";
 import MedicinePage from "../pages/inventory/Medicine";
 import CategoryPage from "../pages/inventory/Category";
 import ReportsPage from "../pages/reports/Reports";
@@ -77,6 +78,16 @@ export default function MyRoutes() {
             <ProtectedRoute>
               <Suspense fallback={<Loading />}>
                 <DoctorsPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        ></Route>
+        <Route
+          path="/medicines"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<Loading />}>
+                <MedicinesPage />
               </Suspense>
             </ProtectedRoute>
           }

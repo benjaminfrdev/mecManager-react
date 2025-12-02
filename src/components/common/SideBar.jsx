@@ -38,21 +38,21 @@ const Sidebar = ({ activeMenu = "dashboard" }) => {
   const menuItems = [
     {
       id: "dashboard",
-      label: "Dashboard",
+      label: "Trang Chủ",
       icon: LayoutDashboard,
       path: "/dashboard",
       subItems: [],
     },
     {
       id: "prescriptions",
-      label: "Prescriptions",
+      label: "Đơn Thuốc",
       icon: FileText,
       path: "/prescription",
       subItems: [],
     },
     {
       id: "patients",
-      label: "Patients",
+      label: "Bệnh Nhân",
       icon: Users,
       path: "/patient",
       subItems: [],
@@ -60,30 +60,37 @@ const Sidebar = ({ activeMenu = "dashboard" }) => {
     // Only show Doctors menu for ADMIN
     ...(user?.role === "ADMIN" ? [{
       id: "doctors",
-      label: "Doctors",
+      label: "Bác Sĩ",
       icon: Users,
       path: "/doctors",
       subItems: [],
     }] : []),
     {
+      id: "medicines",
+      label: "Quản Lý Thuốc",
+      icon: Package,
+      path: "/medicines",
+      subItems: [],
+    },
+    {
       id: "inventory",
-      label: "Inventory",
+      label: "Kho Thuốc",
       icon: Package,
       subItems: [
-        { id: "list-medicines", label: "List of Medicines" },
-        { id: "medicine-groups", label: "Medicine Groups" },
+        { id: "list-medicines", label: "Danh Sách Thuốc" },
+        { id: "medicine-groups", label: "Nhóm Thuốc" },
       ],
     },
     {
       id: "reports",
-      label: "Reports",
+      label: "Báo Cáo",
       icon: FileText,
       path: "/reports",
       subItems: [],
     },
     {
       id: "notifications",
-      label: "Notifications",
+      label: "Thông Báo",
       icon: Bell,
       path: "/notifications",
       subItems: [],
@@ -149,7 +156,7 @@ const Sidebar = ({ activeMenu = "dashboard" }) => {
         <nav className="flex-1 px-4 py-6 overflow-y-auto">
           {isOpen && (
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 mb-4">
-              Main Menu
+              Danh Mục Chính
             </p>
           )}
 
@@ -217,7 +224,7 @@ const Sidebar = ({ activeMenu = "dashboard" }) => {
           >
             <HelpCircle className="w-5 h-5 flex-shrink-0" />
             {isOpen && (
-              <span className="text-sm font-medium">Get Technical Help</span>
+              <span className="text-sm font-medium">Hỗ Trợ Kỹ Thuật</span>
             )}
           </div>
 
@@ -227,7 +234,7 @@ const Sidebar = ({ activeMenu = "dashboard" }) => {
             title={!isOpen ? "Logout" : ""}
           >
             <LogOut className="w-5 h-5 flex-shrink-0" />
-            {isOpen && <span className="text-sm font-medium">Logout</span>}
+            {isOpen && <span className="text-sm font-medium">Đăng Xuất</span>}
           </div>
         </div>
 

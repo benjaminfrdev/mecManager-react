@@ -1,10 +1,13 @@
 import { configureStore } from "@reduxjs/toolkit";
-import authSlice from "./authSlice";
-import doctorSlice from "./doctorSlice";
+import authReducer from "./authSlice";
+import doctorReducer from "./doctorSlice";
+import medicineReducer from "./medicineSlice";
+
 const store = configureStore({
   reducer: {
-    auth: authSlice,
-    doctor: doctorSlice,
+    auth: authReducer,
+    doctor: doctorReducer,
+    medicine: medicineReducer,
   },
 });
 

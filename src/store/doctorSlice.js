@@ -37,6 +37,7 @@ export const submitDoctorRegistration = createAsyncThunk(
         licenseNo: doctorData.practiceNumber,
         licenseIssueDate: doctorData.practiceIssueDate?.format ? doctorData.practiceIssueDate.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : doctorData.practiceIssueDate,
         licenseIssuePlace: doctorData.practiceIssuePlace,
+        workplace: doctorData.workplace || "",
       };
 
       // Create FormData for multipart upload
@@ -76,70 +77,155 @@ export const submitDoctorRegistration = createAsyncThunk(
   }
 );
 
+export const updateDoctor = createAsyncThunk(
+  "doctor/updateDoctor",
+  async (doctorData, { rejectWithValue }) => {
+    try {
+      console.log("🔍 Update Doctor - Doctor Data:", doctorData);
+
+      const doctorId = doctorData.id;
+
+      if (!doctorId) {
+        return rejectWithValue("Doctor ID not found.");
+      }
+
+      // Create doctor info object (will be sent as JSON blob)
+      const doctorInfo = {
+        userId: doctorData.userId,
+        fullName: doctorData.fullName,
+        dob: doctorData.birthDate?.format ? doctorData.birthDate.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : doctorData.birthDate,
+        phone: doctorData.phoneNumber || doctorData.phone,
+        cccd: doctorData.citizenId || doctorData.cccd,
+        cccdIssueDate: doctorData.issueDate?.format ? doctorData.issueDate.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : doctorData.cccdIssueDate,
+        cccdIssuePlace: doctorData.issuePlace || doctorData.cccdIssuePlace,
+        currentAddress: doctorData.currentAddress || "",
+        email: doctorData.email,
+        practiceCertificateNo: doctorData.medicalRecordNumber || doctorData.practiceCertificateNo,
+        practiceCertificateIssueDate: doctorData.recordIssueDate?.format ? doctorData.recordIssueDate.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : doctorData.practiceCertificateIssueDate,
+        practiceCertificateIssuePlace: doctorData.recordIssuePlace || doctorData.practiceCertificateIssuePlace,
+        licenseNo: doctorData.practiceNumber || doctorData.licenseNo,
+        licenseIssueDate: doctorData.practiceIssueDate?.format ? doctorData.practiceIssueDate.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]") : doctorData.licenseIssueDate,
+        licenseIssuePlace: doctorData.practiceIssuePlace || doctorData.licenseIssuePlace,
+        workplace: doctorData.workplace || "",
+      };
+
+      // Create FormData for multipart upload
+      const formData = new FormData();
+
+      // Add doctorInfo as JSON blob
+      formData.append("doctorInfo", new Blob([JSON.stringify(doctorInfo)], { type: "application/json" }));
+
+      // Add files if they exist (matching Java API parameter names)
+      if (doctorData.practiceDocumentFile) {
+        formData.append("practiceCertificate", doctorData.practiceDocumentFile);
+      }
+
+      if (doctorData.licenseDocumentFile) {
+        formData.append("license", doctorData.licenseDocumentFile);
+      }
+
+      // Send to API as FormData with PUT method and doctorId in URL
+      const response = await api.put(`/doctors/${doctorId}`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || "Cập nhật bác sĩ thất bại"
+      );
+    }
+  }
+);
+
 
 export const fetchDoctors = createAsyncThunk(
   "doctor/fetchDoctors",
-  async (_, { rejectWithValue }) => {
+  async ({ practiceCertificateNo = "", licenseNo = "", page = 0, pageSize = 10 } = {}, { rejectWithValue }) => {
     try {
-      // Keep API call as requested
-      try {
-        const response = await api.get("/doctors");
-        console.log("🔍 fetchDoctors API Response:", response.data);
-      } catch (err) {
-        console.warn("API call failed, using mock data", err);
+      const params = {
+        page,
+        pageSize
+      };
+
+      // Only add search params if they have values
+      if (practiceCertificateNo) {
+        params.practiceCertificateNo = practiceCertificateNo;
+      }
+      if (licenseNo) {
+        params.licenseNo = licenseNo;
       }
 
-      // Return mock data
-      return [
-        {
-          id: 1,
-          fullName: "Nguyễn Văn A",
-          phone: "0901234567",
-          email: "nguyenvana@example.com",
-          practiceCertificateNo: "CCHN-001",
-          licenseNo: "GP-001",
-          status: "APPROVED",
-        },
-        {
-          id: 2,
-          fullName: "Trần Thị B",
-          phone: "0912345678",
-          email: "tranthib@example.com",
-          practiceCertificateNo: "CCHN-002",
-          licenseNo: "GP-002",
-          status: "PENDING",
-        },
-        {
-          id: 3,
-          fullName: "Lê Văn C",
-          phone: "0987654321",
-          email: "levanc@example.com",
-          practiceCertificateNo: "CCHN-003",
-          licenseNo: "GP-003",
-          status: "REJECTED",
-        },
-        {
-          id: 4,
-          fullName: "Phạm Thị D",
-          phone: "0998877665",
-          email: "phamthid@example.com",
-          practiceCertificateNo: "CCHN-004",
-          licenseNo: "GP-004",
-          status: "PENDING",
-        },
-        {
-          id: 5,
-          fullName: "Hoàng Văn E",
-          phone: "0933445566",
-          email: "hoangvane@example.com",
-          practiceCertificateNo: "CCHN-005",
-          licenseNo: "GP-005",
-          status: "APPROVED",
-        },
-      ];
+      // Use the search endpoint if search params are present, otherwise use the list endpoint
+      // OR if the backend supports search params on the main endpoint, use that.
+      // Based on user request "get back to doctor for search doctor, it use the /doctors get list and pass fields like doctors/search"
+      // It seems the user wants to use GET /doctors with params.
+
+      const response = await api.get("/doctors", { params });
+      console.log("🔍 fetchDoctors API Response:", response.data);
+
+      // Handle paginated response structure
+      // Response structure: { data: { content: [...], totalElements, page, etc. } }
+      if (response.data.data && response.data.data.content) {
+        return response.data.data.content;
+      }
+
+      // Fallback for non-paginated response
+      return response.data.data || response.data;
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || error.message || "Failed to fetch doctors"
+        error.response?.data?.message || error.message || "Lấy danh sách bác sĩ thất bại"
+      );
+    }
+  }
+);
+
+export const getDoctorById = createAsyncThunk(
+  "doctor/getDoctorById",
+  async (doctorId, { rejectWithValue }) => {
+    try {
+      const response = await api.get(`/doctors/${doctorId}`);
+      console.log("🔍 getDoctorById API Response:", response.data);
+
+      // Return the data from API response
+      return response.data.data || response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || "Lấy thông tin bác sĩ thất bại"
+      );
+    }
+  }
+);
+
+export const updateDoctorStatus = createAsyncThunk(
+  "doctor/updateDoctorStatus",
+  async ({ doctor, status }, { rejectWithValue }) => {
+    try {
+      // Send PUT request to /auth/users/{userId}/{status}
+      // Assuming doctor.userId is the correct ID to use here, or doctor.id if they are the same.
+      // The user said "/auth/users/{userId}/{status}".
+      // In submitDoctorRegistration, we used `userId` from auth state.
+      // In fetchDoctors, the returned objects likely have `id` (which might be doctorId) and `userId`.
+      // Let's check the doctor object structure from previous logs or context.
+      // The user snippet showed "id": 0, "userId": 0.
+      // So we should probably use doctor.userId if available, otherwise doctor.id.
+      // However, usually doctor management operates on doctor IDs.
+      // But the endpoint is /auth/users/..., which suggests User ID.
+      // Let's try to use doctor.userId first if it exists, otherwise doctor.id.
+
+      const targetId = doctor.userId || doctor.id;
+
+      const response = await api.put(`/auth/users/${targetId}/status`, { status });
+      console.log("🔍 updateDoctorStatus API Response:", response.data);
+
+      // Return the updated doctor object or just the ID and status if API doesn't return full object
+      // We return the doctor object passed in, with the updated status
+      return { ...doctor, status: status };
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || "Cập nhật trạng thái bác sĩ thất bại"
       );
     }
   }
@@ -153,7 +239,7 @@ export const deleteDoctor = createAsyncThunk(
       return doctorId;
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || error.message || "Failed to delete doctor"
+        error.response?.data?.message || error.message || "Xóa bác sĩ thất bại"
       );
     }
   }
@@ -163,8 +249,10 @@ const doctorSlice = createSlice({
   name: "doctor",
   initialState: {
     doctors: [],
+    selectedDoctor: null,
     doctorInfo: null,
     loading: false,
+    detailsLoading: false,
     error: null,
     successMessage: null,
   },
@@ -174,6 +262,9 @@ const doctorSlice = createSlice({
     },
     clearSuccess: (state) => {
       state.successMessage = null;
+    },
+    clearSelectedDoctor: (state) => {
+      state.selectedDoctor = null;
     },
   },
   extraReducers: (builder) => {
@@ -193,6 +284,27 @@ const doctorSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
+      // Update Doctor
+      .addCase(updateDoctor.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.successMessage = null;
+      })
+      .addCase(updateDoctor.fulfilled, (state, action) => {
+        state.loading = false;
+        state.successMessage = "Cập nhật bác sĩ thành công!";
+
+        // Update the doctor in the list if present
+        const updatedDoctor = action.payload.data || action.payload;
+        const index = state.doctors.findIndex(doc => doc.id === updatedDoctor.id);
+        if (index !== -1) {
+          state.doctors[index] = updatedDoctor;
+        }
+      })
+      .addCase(updateDoctor.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
       // Fetch Doctors
       .addCase(fetchDoctors.pending, (state) => {
         state.loading = true;
@@ -206,6 +318,55 @@ const doctorSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
+      // Get Doctor By ID
+      .addCase(getDoctorById.pending, (state) => {
+        state.detailsLoading = true;
+        state.error = null;
+      })
+      .addCase(getDoctorById.fulfilled, (state, action) => {
+        state.detailsLoading = false;
+        state.selectedDoctor = action.payload;
+      })
+      .addCase(getDoctorById.rejected, (state, action) => {
+        state.detailsLoading = false;
+        state.error = action.payload;
+      })
+
+      // Update Doctor Status
+      .addCase(updateDoctorStatus.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(updateDoctorStatus.fulfilled, (state, action) => {
+        state.loading = false;
+        state.successMessage = "Cập nhật trạng thái bác sĩ thành công!";
+
+        // Update the doctor in the list
+        const updatedDoctor = action.payload;
+        const index = state.doctors.findIndex(doc => doc.id === updatedDoctor.id);
+        if (index !== -1) {
+          // If API returns full object, replace it. Otherwise just update status.
+          if (updatedDoctor.fullName) {
+            state.doctors[index] = updatedDoctor;
+          } else {
+            state.doctors[index].status = updatedDoctor.status;
+          }
+        }
+
+        // Also update selectedDoctor if it's the same one
+        if (state.selectedDoctor && state.selectedDoctor.id === updatedDoctor.id) {
+          if (updatedDoctor.fullName) {
+            state.selectedDoctor = updatedDoctor;
+          } else {
+            state.selectedDoctor.status = updatedDoctor.status;
+          }
+        }
+      })
+      .addCase(updateDoctorStatus.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
       // Delete Doctor
       .addCase(deleteDoctor.pending, (state) => {
         state.loading = true;
@@ -223,5 +384,5 @@ const doctorSlice = createSlice({
   },
 });
 
-export const { clearError, clearSuccess } = doctorSlice.actions;
+export const { clearError, clearSuccess, clearSelectedDoctor } = doctorSlice.actions;
 export default doctorSlice.reducer;
